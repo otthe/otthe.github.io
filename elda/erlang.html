@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For Erlang programmers · Elda</title>
+<meta name="description" content="How Elda differs from Erlang, and how it works with OTP and Erlang libraries.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="logo" href="index.html">Elda</a>
+  <nav><a href="guide.html">Language guide</a><a href="tools.html">Tools</a><a href="erlang.html" aria-current="page">For Erlang programmers</a><a href="https://github.com/otthe/elda">GitHub</a></nav>
+</header>
+<main>
+
+<h1>For Erlang programmers</h1>
+<p class="lead">Elda changes how Erlang is written, not what it means. It compiles to
+ordinary BEAM modules through the Erlang compiler, so Elda and Erlang modules call each
+other directly, and everything in OTP works.</p>
+
+<h2>What's different</h2>
+<div class="table-wrap"><table><thead><tr><th></th><th>Erlang</th><th>Elda</th></tr></thead><tbody><tr><td>Module</td><td><code>-module(name).</code></td><td><code>module name</code></td></tr><tr><td>Behaviour</td><td><code>-behaviour(gen_server).</code></td><td><code>behaviour gen_server</code></td></tr><tr><td>Export</td><td><code>-export([f/1]).</code></td><td><code>pub</code> in front of the function</td></tr><tr><td>Between expressions</td><td><code>,</code></td><td>line break</td></tr><tr><td>Between clauses</td><td><code>;</code></td><td>line break</td></tr><tr><td>End of function</td><td><code>.</code></td><td>line break</td></tr><tr><td>Inside brackets</td><td><code>,</code></td><td><code>,</code> (unchanged)</td></tr><tr><td>Comments</td><td><code>% text</code></td><td><code># text</code></td></tr><tr><td><code>case</code></td><td><code>case X of</code></td><td><code>case X</code>, clauses on the next lines</td></tr><tr><td>and / or</td><td><code>andalso</code>, <code>orelse</code></td><td><code>and</code>, <code>or</code></td></tr><tr><td>Guard and / or</td><td><code>,</code>, <code>;</code></td><td><code>and</code>, <code>or</code></td></tr><tr><td>Equal / not equal</td><td><code>=:=</code>, <code>=/=</code></td><td><code>==</code>, <code>!=</code></td></tr><tr><td>Less or equal</td><td><code>=&lt;</code></td><td><code>&lt;=</code></td></tr><tr><td>Integer division / remainder</td><td><code>div</code>, <code>rem</code></td><td><code>//</code>, <code>%</code></td></tr><tr><td>Printing</td><td><code>io:format("~p~n", [X])</code></td><td><code>print(X)</code></td></tr><tr><td><code>if</code></td><td>supported</td><td>use <code>case</code></td></tr><tr><td>Records</td><td>supported</td><td>use maps</td></tr><tr><td>Macros</td><td><code>-define</code> and built-ins</td><td>built-ins only</td></tr></tbody></table></div>
+<p>Some details worth knowing:</p>
+<ul>
+  <li><code>==</code> is <strong>exact</strong> equality, like <code>=:=</code>: <code>1 == 1.0</code> is
+  false. Erlang's loose comparison is still there as <code>erlang:'=='(A, B)</code>.</li>
+  <li><code>and</code> and <code>or</code> short-circuit, and bind more loosely than comparisons,
+  so <code>X &gt; 0 and X &lt; 10</code> needs no parentheses. Erlang's strict <code>and</code> /
+  <code>or</code> aren't available.</li>
+  <li>A user-written <code>andalso</code>, <code>=:=</code>, <code>div</code>, <code>of</code> and the like is an
+  error that names the Elda spelling, so old habits are caught right away.</li>
+</ul>
+
+<h2>Calling between Elda and Erlang</h2>
+<p>After compilation there's no difference: an Elda module is a BEAM module. Erlang code
+calls <code>my_elda_module:f(X)</code>, and Elda calls <code>lists:map(F, L)</code>, <code>gen_server:call(...)</code>
+or any library. Behaviours, supervision trees, <code>ets</code>, distribution and hot code
+loading all work as usual. In a project, <code>.erl</code> and <code>.elda</code> files can sit side by
+side in <code>src/</code>.</p>
+
+<h2>Records</h2>
+<p>Elda has no record syntax, but records from Erlang code still arrive as values: a
+record is a tuple whose first element is its name. Most of OTP uses maps or plain tuples,
+but a few older APIs return records, such as <code>file:read_file_info/1</code>
+(<code>#file_info{}</code>) and <code>inet:gethostbyname/1</code> (<code>#hostent{}</code>). Options:</p>
+<ul>
+  <li><strong>Use a function-based alternative</strong> where there is one:
+  <code>filelib:file_size/1</code>, <code>filelib:is_dir/1</code> and <code>filelib:last_modified/1</code>
+  instead of <code>file_info</code>; <code>inet:getaddr/2</code> instead of <code>hostent</code>.</li>
+  <li><strong>Add a small <code>.erl</code> module</strong> that includes the OTP header and
+  converts the record to a map. The rest of your code stays in Elda.</li>
+  <li><strong>Match the tuple</strong> directly, for quick scripts:
+  <code>{file_info, Size, Type | _}</code>. It depends on the field order, so it's fragile.</li>
+</ul>
+
+<h2>Macros and parse transforms</h2>
+<p>Elda supports Erlang's built-in macros (<code>?MODULE</code>, <code>?LINE</code>,
+<code>?FUNCTION_NAME</code>, ...), but not <code>-define</code>, <code>-include</code> or parse transforms.
+Libraries whose API is a macro need a function instead:</p>
+<ul>
+  <li><strong>Logging:</strong> use <code>logger:info/2,3</code> and friends instead of
+  <code>?LOG_INFO</code>. To include the location, pass it as metadata:
+  <code>logger:info(Msg, Args, #{mfa =&gt; {?MODULE, ?FUNCTION_NAME, ?FUNCTION_ARITY}, line =&gt; ?LINE})</code>.</li>
+  <li><strong>Tests:</strong> <code>elda_test</code> replaces EUnit's assertion macros. EUnit
+  itself runs the tests.</li>
+  <li><strong>Parse transforms</strong> such as <code>ets:fun2ms</code> and <code>qlc</code>: put
+  that code in an <code>.erl</code> file.</li>
+</ul>
+
+<h2>Built-in functions</h2>
+<p>Every Elda module imports <code>print/1,2</code>, <code>inspect/1,2</code> and <code>input/1</code> from
+<code>elda_io</code>, which is part of the <code>elda</code> application. They behave like Erlang's
+auto-imported functions: always available, and they can't be redefined. A release built
+with rebar3 needs <code>elda</code> in the application's <code>applications</code> list, so these are
+included at run time.</p>
+
+<h2>Known limitations</h2>
+<ul>
+  <li>A <code>case</code> can't be written on a single line.</li>
+  <li>A guard split over several lines isn't recognised in the clauses of a <code>try</code>;
+  keep those guards on one line.</li>
+  <li>No <code>-spec</code>, <code>-type</code>, records or user-defined macros yet.</li>
+</ul>
+
+</main>
+<footer>
+  <p>Elda is open source. <a href="https://github.com/otthe/elda">Source, issues and discussion on GitHub</a>.</p>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/erlang.min.js"></script>
+<script src="elda.js"></script>
+</body>
+</html>

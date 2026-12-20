@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools · Elda</title>
+<meta name="description" content="The elda command: projects, the live-reloading shell, tests and editor support.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="logo" href="index.html">Elda</a>
+  <nav><a href="guide.html">Language guide</a><a href="tools.html" aria-current="page">Tools</a><a href="erlang.html">For Erlang programmers</a><a href="https://github.com/otthe/elda">GitHub</a></nav>
+</header>
+<main>
+
+<h1>Tools</h1>
+<p class="lead">One command, <code>elda</code>, creates, builds, runs and tests your programs,
+and starts an interactive shell. No build configuration to write.</p>
+
+<nav class="toc" aria-label="On this page">
+  <a href="#commands">Commands</a>
+  <a href="#projects">Projects</a>
+  <a href="#shell">The shell</a>
+  <a href="#tests">Tests</a>
+  <a href="#errors">Error messages</a>
+  <a href="#editors">Editors</a>
+  <a href="#rebar3">rebar3</a>
+</nav>
+
+<h2 id="commands">Commands</h2>
+<div class="table-wrap"><table><thead><tr><th>Command</th><th>Does</th></tr></thead><tbody><tr><td><code>elda new &lt;name&gt;</code></td><td>creates a project in a new folder</td></tr><tr><td><code>elda run [args]</code></td><td>builds the project, then calls <code>main()</code> (or <code>main(Args)</code>)</td></tr><tr><td><code>elda run &lt;file.elda&gt;</code></td><td>runs a single file, no project needed</td></tr><tr><td><code>elda build</code></td><td>compiles the files that changed</td></tr><tr><td><code>elda test</code></td><td>builds, then runs the tests in <code>test/</code></td></tr><tr><td><code>elda shell</code></td><td>starts the interactive shell</td></tr><tr><td><code>elda eject</code></td><td>adds rebar3 files, to continue with rebar3</td></tr><tr><td><code>elda help</code>, <code>elda version</code></td><td>help and version</td></tr></tbody></table></div>
+
+<h2 id="projects">Projects</h2>
+<p><code>elda new my_app</code> creates:</p>
+<pre><code class="language-plaintext">my_app/
+  elda.toml              name and version
+  src/my_app.elda        your code; main() is where 'elda run' starts
+  test/my_app_tests.elda your tests</code></pre>
+<p><code>elda.toml</code> is short:</p>
+<pre><code class="language-plaintext">name = "my_app"
+version = "0.1.0"
+main = "my_app"     # optional: the module whose main() 'elda run' calls</code></pre>
+<p>All <code>.elda</code> files in <code>src/</code> are compiled into <code>_build/</code>. Plain Erlang
+<code>.erl</code> files in <code>src/</code> are compiled too, so you can mix in Erlang where it
+helps. Only files whose content changed are recompiled.</p>
+
+<h2 id="shell">The shell</h2>
+<p><code>elda shell</code> evaluates Elda expressions as you type them. Variables are kept
+between inputs, and input continues on the next line until brackets and blocks are
+closed.</p>
+<pre><code class="language-plaintext">elda&gt; X = 21 * 2
+42
+elda&gt; case X % 4
+...       0 -&gt; zero
+...       _ -&gt; other
+...   end
+other</code></pre>
+<p>In a project, the shell loads your code and <strong>watches</strong> <code>src/</code>.
+When you save a file, it's recompiled and reloaded into the running shell. If the
+file has an error, the error is shown and the previous version keeps running.</p>
+<p>You can call <strong>private functions</strong> too, to try out helpers. A note
+reminds you that the call only works in the shell:</p>
+<pre><code class="language-plaintext">elda&gt; my_app:helper(4)
+(note: my_app:helper/1 is private, so this call only works in the shell. Add 'pub' to call it from other modules.)
+8</code></pre>
+<p><code>:m my_app</code> makes a module current, so its functions can be called without
+the prefix:</p>
+<pre><code class="language-plaintext">elda&gt; :m my_app
+my_app&gt; helper(4)
+8</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Command</th><th>Does</th></tr></thead><tbody><tr><td><code>:m Module</code></td><td>make a module current</td></tr><tr><td><code>:m</code></td><td>no current module</td></tr><tr><td><code>:b</code></td><td>show variables</td></tr><tr><td><code>:f</code></td><td>forget all variables</td></tr><tr><td><code>:help</code></td><td>show help</td></tr><tr><td><code>:q</code></td><td>quit (or Ctrl-D)</td></tr></tbody></table></div>
+<p>Arrow keys, history and the usual editing keys work on Erlang/OTP 26 and newer.
+On older versions, run the shell through <code>rlwrap</code>: <code>rlwrap elda shell</code>.</p>
+
+<h2 id="tests">Tests</h2>
+<p>Tests live in <code>test/</code>, in files ending in <code>_tests.elda</code>. Every <code>pub</code>
+function whose name ends in <code>_test</code> is a test. It passes if it returns, and fails
+if it crashes.</p>
+<pre><code class="language-elda">module my_app_tests
+
+pub greeting_test() -&gt;
+    elda_test:equal("Hello, Ada!", my_app:greeting("Ada"))
+
+pub divide_test() -&gt;
+    elda_test:error(badarith, fun() -&gt; my_app:divide(1, 0) end)</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Assertion</th><th>Passes when</th></tr></thead><tbody><tr><td><code>elda_test:equal(Expected, Actual)</code></td><td>the values are exactly equal</td></tr><tr><td><code>elda_test:true(X)</code>, <code>elda_test:false(X)</code></td><td><code>X</code> is <code>true</code> / <code>false</code></td></tr><tr><td><code>elda_test:error(Reason, Fun)</code></td><td><code>Fun()</code> fails with that error</td></tr><tr><td><code>elda_test:throws(Value, Fun)</code></td><td><code>Fun()</code> throws that value</td></tr></tbody></table></div>
+<p>Tests call the public functions of your modules, the same way other code would.</p>
+
+<h2 id="errors">Error messages</h2>
+<p>Errors point at the exact place in the source:</p>
+<pre><code class="language-plaintext">src/my_app.elda:4:28: error: use 'and' instead of ',' in guards
+   |
+ 4 | pub f(X) when is_integer(X), X &gt; 0 -&gt; ok
+   |                            ^</code></pre>
+<p>When a program crashes, the error shows where, with <code>.elda</code> file names and
+line numbers.</p>
+
+<h2 id="editors">Editors</h2>
+<p>The Visual Studio Code extension, in <code>editors/vscode</code> in the repository, adds
+syntax highlighting, comment toggling, indentation and snippets. Erlang syntax that Elda
+doesn't accept, such as <code>andalso</code> or <code>=:=</code>, is marked as you type.</p>
+<pre><code class="language-bash">cd elda/editors/vscode
+npx @vscode/vsce package
+code --install-extension elda-0.1.0.vsix</code></pre>
+
+<h2 id="rebar3">Larger projects: rebar3</h2>
+<p>The <code>elda</code> command is meant for learning and for programs without dependencies.
+For projects with dependencies or releases, use rebar3 with the
+<a href="https://github.com/otthe/rebar3_elda">rebar3_elda</a> plugin, which compiles
+<code>.elda</code> files as part of a normal rebar3 build. <code>elda eject</code> sets this up for an
+existing project, keeping your files where they are.</p>
+<p class="next"><a href="erlang.html">For Erlang programmers →</a></p>
+
+</main>
+<footer>
+  <p>Elda is open source. <a href="https://github.com/otthe/elda">Source, issues and discussion on GitHub</a>.</p>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/erlang.min.js"></script>
+<script src="elda.js"></script>
+</body>
+</html>

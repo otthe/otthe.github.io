@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elda: Erlang for everyone</title>
+<meta name="description" content="Elda is Erlang for everyone: a simpler syntax for Erlang and a live-reloading shell.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="logo" href="index.html">Elda</a>
+  <nav><a href="guide.html">Language guide</a><a href="tools.html">Tools</a><a href="erlang.html">For Erlang programmers</a><a href="https://github.com/otthe/elda">GitHub</a></nav>
+</header>
+<main>
+
+<section class="hero">
+  <h1>Elda</h1>
+  <p class="tagline">Erlang for everyone</p>
+  <p class="lead">Elda is a language front end to the Erlang compiler: the essence of
+  Erlang, with a simpler syntax and a live-reloading shell. Elda and Erlang code can
+  call each other freely and use all of OTP.</p>
+  <p class="status">Status: experiment. The language may still change between releases.</p>
+</section>
+
+<h2>At a glance</h2>
+<p>Line breaks replace the separators Erlang puts between expressions, clauses and
+functions. A few operators look like they do in other languages, and <code>pub</code> marks the
+functions that other modules can call.</p>
+<pre><code class="language-elda">module shapes
+
+pub area({circle, R}) -&gt; 3.14159 * R * R
+area({rect, W, H}) -&gt; W * H
+
+pub parity(N) when is_integer(N) and N &gt;= 0 -&gt;
+    case N % 2
+        0 -&gt; even
+        _ -&gt; odd
+    end
+
+pub describe(Shape) -&gt;
+    A = area(Shape)
+    Size = case A &lt;= 10
+        true -&gt; small
+        false -&gt; large
+    end
+    print("~p has area ~p (~p)", [Shape, A, Size])
+    {?MODULE, Size}</code></pre>
+
+<details>
+<summary>The same module in Erlang</summary>
+<pre><code class="language-erlang">-module(shapes).
+-export([area/1, parity/1, describe/1]).
+
+area({circle, R}) -&gt; 3.14159 * R * R;
+area({rect, W, H}) -&gt; W * H.
+
+parity(N) when is_integer(N), N &gt;= 0 -&gt;
+    case N rem 2 of
+        0 -&gt; even;
+        _ -&gt; odd
+    end.
+
+describe(Shape) -&gt;
+    A = area(Shape),
+    Size = case A =&lt; 10 of
+        true -&gt; small;
+        false -&gt; large
+    end,
+    io:format("~p has area ~p (~p)~n", [Shape, A, Size]),
+    {?MODULE, Size}.</code></pre>
+</details>
+
+<h2>Install</h2>
+<p>Elda needs Erlang/OTP 25 or newer and <a href="https://rebar3.org">rebar3</a>.
+On OTP 26 and newer, the shell also has arrow keys and history.</p>
+<pre><code class="language-bash">git clone https://github.com/otthe/elda
+cd elda
+rebar3 escriptize
+cp _build/default/bin/elda ~/.local/bin/     # or anywhere on your PATH</code></pre>
+
+<h2>Your first program</h2>
+<p>A single file needs no project, and no <code>module</code> line or <code>pub</code>:</p>
+<pre><code class="language-elda"># hello.elda
+main() -&gt;
+    Name = input("What's your name? ")
+    print("Hello, ~ts!", [Name])</code></pre>
+<pre><code class="language-bash">elda run hello.elda</code></pre>
+
+<h2>Your first project</h2>
+<pre><code class="language-bash">elda new my_app
+cd my_app
+elda run       # build, then call main() in src/my_app.elda
+elda test      # run the tests in test/
+elda shell     # interactive shell; your code reloads when you save</code></pre>
+
+<h2>The shell</h2>
+<p><code>elda shell</code> loads your project and watches it. Save a file and the running shell
+picks up the new code immediately, without losing your variables or the state of
+running processes.</p>
+<pre><code class="language-plaintext">elda&gt; :m my_app
+my_app&gt; greeting("Ada")
+"Hello, Ada!"
+[reloaded my_app]
+my_app&gt; greeting("Ada")
+"Hi, Ada!"</code></pre>
+
+<h2>Where next</h2>
+<ul class="cards">
+  <li><a href="guide.html"><strong>Language guide</strong>
+    <span>The syntax, rule by rule.</span></a></li>
+  <li><a href="tools.html"><strong>Tools</strong>
+    <span>The <code>elda</code> command, the shell, tests and editors.</span></a></li>
+  <li><a href="erlang.html"><strong>For Erlang programmers</strong>
+    <span>What's different, and working with OTP and libraries.</span></a></li>
+</ul>
+
+</main>
+<footer>
+  <p>Elda is open source. <a href="https://github.com/otthe/elda">Source, issues and discussion on GitHub</a>.</p>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/erlang.min.js"></script>
+<script src="elda.js"></script>
+</body>
+</html>

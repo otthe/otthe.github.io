@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language guide · Elda</title>
+<meta name="description" content="The Elda language, rule by rule: modules, line breaks, operators, guards and more.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="logo" href="index.html">Elda</a>
+  <nav><a href="guide.html" aria-current="page">Language guide</a><a href="tools.html">Tools</a><a href="erlang.html">For Erlang programmers</a><a href="https://github.com/otthe/elda">GitHub</a></nav>
+</header>
+<main>
+
+<h1>Language guide</h1>
+<p class="lead">Elda is Erlang with a different surface: the same values, pattern
+matching, processes and OTP, written with less punctuation. If you know Erlang, the
+<a href="erlang.html">comparison page</a> is the faster read.</p>
+
+<nav class="toc" aria-label="On this page">
+  <a href="#modules">Modules</a>
+  <a href="#lines">Line breaks</a>
+  <a href="#comments">Comments</a>
+  <a href="#case">case, receive, try</a>
+  <a href="#operators">Operators</a>
+  <a href="#guards">Guards</a>
+  <a href="#data">Data</a>
+  <a href="#builtins">Built-in functions</a>
+  <a href="#macros">Macros</a>
+  <a href="#scripts">Scripts</a>
+  <a href="#unsupported">Not supported</a>
+</nav>
+
+<h2 id="modules">Modules and functions</h2>
+<p>A file starts with its module name, which must match the file name:
+<code>greeter.elda</code> starts with <code>module greeter</code>. Functions marked <code>pub</code>
+can be called from other modules; the rest are private.</p>
+<pre><code class="language-elda">module greeter
+
+pub hello(Name) -&gt;
+    print(message(Name))
+
+message(Name) -&gt;
+    "Hello, " ++ Name ++ "!"</code></pre>
+<p>A function can have several clauses. Write them one after another; each starts at
+the beginning of a line. <code>pub</code> on the first clause is enough.</p>
+<pre><code class="language-elda">pub fact(0) -&gt; 1
+fact(N) when N &gt; 0 -&gt; N * fact(N - 1)</code></pre>
+<p>Modules that implement an OTP behaviour say so on the next line, and mark the
+callbacks <code>pub</code>:</p>
+<pre><code class="language-elda">module counter
+behaviour gen_server
+
+pub init(N) -&gt; {ok, N}</code></pre>
+
+<h2 id="lines">Line breaks</h2>
+<p>Inside a function, each line is one expression. The function's value is the last one.</p>
+<pre><code class="language-elda">pub total(Items) -&gt;
+    Prices = [price(I) || I &lt;- Items]
+    Sum = lists:sum(Prices)
+    Sum * 1.24</code></pre>
+<p>A line <strong>continues</strong> onto the next one when it ends with an operator,
+<code>-&gt;</code> or an opening bracket, or when the next line starts with <code>end</code>,
+<code>catch</code>, <code>after</code>, <code>when</code>, a closing bracket or a binary operator:</p>
+<pre><code class="language-elda">Total = Price * Quantity +
+        Shipping</code></pre>
+<p>A line that starts with <code>-</code> or <code>+</code> begins a new expression, so put the
+operator at the end of the line you are continuing.</p>
+<p><strong>Inside brackets</strong> (<code>( )</code>, <code>[ ]</code>, <code>{ }</code>, <code>&lt;&lt; &gt;&gt;</code>),
+items are always separated by commas, even across lines:</p>
+<pre><code class="language-elda">lists:foldl(
+    fun(X, Acc) -&gt; X + Acc end,
+    0,
+    [1, 2, 3])</code></pre>
+<p>A missing comma between items on separate lines is reported as an error. Strings
+written next to each other are joined, as in Erlang, so a long string can span lines.</p>
+
+<h2 id="comments">Comments</h2>
+<p>A comment starts with <code>#</code> followed by a space (or another <code>#</code>, or the end of
+the line), and runs to the end of the line.</p>
+<pre><code class="language-elda"># a comment
+### a heading-style comment
+X = 1   # a comment after code</code></pre>
+<p><code>#{</code> is a map, not a comment. <code>#name</code> without a space is an error: it's
+Erlang's record syntax, which Elda doesn't support.</p>
+
+<h2 id="case">case, receive and try</h2>
+<p><code>case</code> has no <code>of</code>: the expression ends at the line break, and the clauses
+start on the following lines. A <code>case</code> can't be written on a single line.</p>
+<pre><code class="language-elda">case lists:keyfind(Key, 1, List)
+    {Key, Value} -&gt; {ok, Value}
+    false -&gt; not_found
+end</code></pre>
+<p><code>receive</code> works as in Erlang, with an optional <code>after</code>:</p>
+<pre><code class="language-elda">receive
+    {ping, From} -&gt;
+        From ! pong
+        loop()
+    stop -&gt;
+        ok
+after 5000 -&gt;
+    timeout
+end</code></pre>
+<p><code>try</code> also has no <code>of</code>. Lines with <code>-&gt;</code> after the expression are the
+clauses that match its result; leave them out if you only need <code>catch</code>.</p>
+<pre><code class="language-elda">try A // B
+    Result -&gt; {ok, Result}
+catch
+    error:badarith -&gt; {error, divide_by_zero}
+end</code></pre>
+<p>Funs are written as in Erlang, with <code>fun</code> and <code>end</code>:</p>
+<pre><code class="language-elda">Double = fun(X) -&gt; X * 2 end
+lists:map(fun(X) -&gt; X + 1 end, [1, 2, 3])
+F = fun lists:reverse/1</code></pre>
+
+<h2 id="operators">Operators</h2>
+<div class="table-wrap"><table><thead><tr><th>Elda</th><th>Meaning</th><th>Erlang</th></tr></thead><tbody><tr><td><code>==</code></td><td>equal (exactly: <code>1 == 1.0</code> is false)</td><td><code>=:=</code></td></tr><tr><td><code>!=</code></td><td>not equal</td><td><code>=/=</code></td></tr><tr><td><code>&lt;</code>, <code>&gt;</code>, <code>&gt;=</code></td><td>comparison</td><td>same</td></tr><tr><td><code>&lt;=</code></td><td>less than or equal</td><td><code>=&lt;</code></td></tr><tr><td><code>and</code>, <code>or</code></td><td>logical and / or (short-circuit)</td><td><code>andalso</code>, <code>orelse</code></td></tr><tr><td><code>not</code></td><td>logical not</td><td>same</td></tr><tr><td><code>+ - * /</code></td><td>arithmetic (<code>/</code> always gives a float)</td><td>same</td></tr><tr><td><code>//</code></td><td>integer division</td><td><code>div</code></td></tr><tr><td><code>%</code></td><td>remainder</td><td><code>rem</code></td></tr><tr><td><code>++</code>, <code>--</code></td><td>list append and subtract</td><td>same</td></tr><tr><td><code>!</code></td><td>send a message</td><td>same</td></tr><tr><td><code>=</code></td><td>match</td><td>same</td></tr></tbody></table></div>
+<p>The Erlang spellings in the last column are errors in Elda, with a message that
+names the replacement.</p>
+
+<h2 id="guards">Guards</h2>
+<p>Combine guard tests with <code>and</code> and <code>or</code>. Erlang's <code>,</code> and <code>;</code>
+are not allowed in guards.</p>
+<pre><code class="language-elda">classify(X) when is_integer(X) and X &gt; 0 -&gt; positive
+classify(X) when is_integer(X) or is_float(X) -&gt; number
+classify(_) -&gt; other</code></pre>
+<p>A guard may span several lines, as long as each line ends with or starts with an
+operator.</p>
+
+<h2 id="data">Data</h2>
+<p>All of Erlang's data types work as usual: numbers (<code>42</code>, <code>3.14</code>,
+<code>16#FF</code>), atoms (<code>ok</code>, <code>'hello world'</code>), strings (lists of characters,
+<code>"text"</code>), binaries (<code>&lt;&lt;"text"&gt;&gt;</code>), tuples, lists and maps.</p>
+<pre><code class="language-elda">User = #{name =&gt; "Ada", age =&gt; 36}
+Older = User#{age := 37}
+#{name := Name} = Older</code></pre>
+<p>Characters are written with <code>$</code>: <code>$a</code> is the code for the letter a.</p>
+
+<h2 id="builtins">Built-in functions</h2>
+<p>These can be called in any module without a prefix. Their names are reserved: a
+module can't define its own <code>print/1</code>, <code>print/2</code>, <code>inspect/1</code>,
+<code>inspect/2</code> or <code>input/1</code>.</p>
+<div class="table-wrap"><table><thead><tr><th>Function</th><th>Does</th></tr></thead><tbody><tr><td><code>print(X)</code></td><td>prints a value and a newline; strings are printed as text</td></tr><tr><td><code>print(Format, Args)</code></td><td><code>io:format</code> with a newline</td></tr><tr><td><code>inspect(X)</code>, <code>inspect(Label, X)</code></td><td>prints a value for debugging and returns it, so it can wrap any expression</td></tr><tr><td><code>input(Prompt)</code></td><td>reads a line, without the newline; <code>eof</code> at the end of input</td></tr></tbody></table></div>
+<pre><code class="language-elda">Total = inspect(total, price(Item) * Qty)    # prints "total: 42", returns 42</code></pre>
+<p>Everything else comes from modules: <code>lists:reverse(L)</code>, <code>maps:get(K, M)</code>,
+<code>string:trim(S)</code> and the rest of Erlang's standard library.</p>
+
+<h2 id="macros">Macros</h2>
+<p>Elda has Erlang's built-in macros, but no user-defined ones.</p>
+<div class="table-wrap"><table><thead><tr><th>Macro</th><th>Value</th></tr></thead><tbody><tr><td><code>?MODULE</code></td><td>the module's name, as an atom</td></tr><tr><td><code>?MODULE_STRING</code></td><td>the module's name, as a string</td></tr><tr><td><code>?FUNCTION_NAME</code>, <code>?FUNCTION_ARITY</code></td><td>the enclosing function</td></tr><tr><td><code>?LINE</code></td><td>the current line number</td></tr><tr><td><code>?FILE</code></td><td>the source file's path</td></tr><tr><td><code>?OTP_RELEASE</code></td><td>the Erlang/OTP version, e.g. <code>28</code></td></tr></tbody></table></div>
+
+<h2 id="scripts">Scripts</h2>
+<p>A file run directly with <code>elda run file.elda</code> may leave out the <code>module</code>
+line and <code>pub</code>. It runs <code>main()</code>, or <code>main(Args)</code> with the command-line
+arguments as a list of strings.</p>
+<pre><code class="language-elda">main(Args) -&gt;
+    print("You gave ~p arguments", [length(Args)])</code></pre>
+
+<h2 id="unsupported">Not supported</h2>
+<div class="table-wrap"><table><thead><tr><th>Erlang feature</th><th>In Elda</th></tr></thead><tbody><tr><td><code>if</code></td><td>use <code>case</code></td></tr><tr><td>records</td><td>use maps</td></tr><tr><td><code>-define</code> and <code>-include</code></td><td>share code with modules and constants with functions</td></tr><tr><td><code>-spec</code>, <code>-type</code></td><td>not yet</td></tr><tr><td>the prefix form <code>catch Expr</code></td><td>use <code>try</code></td></tr></tbody></table></div>
+<p class="next"><a href="tools.html">Tools: the elda command, the shell and tests →</a></p>
+
+</main>
+<footer>
+  <p>Elda is open source. <a href="https://github.com/otthe/elda">Source, issues and discussion on GitHub</a>.</p>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/erlang.min.js"></script>
+<script src="elda.js"></script>
+</body>
+</html>
