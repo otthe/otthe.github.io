@@ -26,49 +26,46 @@
 <h2>At a glance</h2>
 <p>Line breaks replace the separators Erlang puts between expressions, clauses and
 functions. A few operators look like they do in other languages, and <code>pub</code> marks the
-functions that other modules can call.</p>
+functions that other modules can call. Everything else stays private to the module.</p>
 <pre><code class="language-elda">module shapes
 
+# Line breaks replace , ; and .
 pub area({circle, R}) -&gt; 3.14159 * R * R
 area({rect, W, H}) -&gt; W * H
 
-pub parity(N) when is_integer(N) and N &gt;= 0 -&gt;
-    case N % 2
-        0 -&gt; even
-        _ -&gt; odd
-    end
-
 pub describe(Shape) -&gt;
     A = area(Shape)
-    Size = case A &lt;= 10
+    Label = label(A)
+    print("~p has area ~p (~p)", [Shape, A, Label])
+    {?MODULE, Label}
+
+# No 'pub', so label/1 is private to this module
+# 'and' instead of ',' in guards, no 'of' after case
+label(A) when is_number(A) and A &gt;= 0 -&gt;
+    case A &lt;= 10
         true -&gt; small
         false -&gt; large
-    end
-    print("~p has area ~p (~p)", [Shape, A, Size])
-    {?MODULE, Size}</code></pre>
+    end</code></pre>
 
 <details>
 <summary>The same module in Erlang</summary>
 <pre><code class="language-erlang">-module(shapes).
--export([area/1, parity/1, describe/1]).
+-export([area/1, describe/1]).
 
 area({circle, R}) -&gt; 3.14159 * R * R;
 area({rect, W, H}) -&gt; W * H.
 
-parity(N) when is_integer(N), N &gt;= 0 -&gt;
-    case N rem 2 of
-        0 -&gt; even;
-        _ -&gt; odd
-    end.
-
 describe(Shape) -&gt;
     A = area(Shape),
-    Size = case A =&lt; 10 of
+    Label = label(A),
+    io:format("~p has area ~p (~p)~n", [Shape, A, Label]),
+    {?MODULE, Label}.
+
+label(A) when is_number(A), A &gt;= 0 -&gt;
+    case A =&lt; 10 of
         true -&gt; small;
         false -&gt; large
-    end,
-    io:format("~p has area ~p (~p)~n", [Shape, A, Size]),
-    {?MODULE, Size}.</code></pre>
+    end.</code></pre>
 </details>
 
 <h2>Install</h2>
